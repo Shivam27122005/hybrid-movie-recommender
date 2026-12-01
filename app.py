@@ -210,7 +210,7 @@ st.markdown(
         border: 1px solid rgba(167, 139, 250, 0.25);
         border-radius: 18px;
         padding: 20px;
-        min-height: 278px;
+        height: 335px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -248,11 +248,16 @@ st.markdown(
         border-radius: 999px;
     }
     .rec-title {
-        font-size: 1.15rem;
+        font-size: 1.12rem;
         font-weight: 700;
         color: #F8FAFC;
         margin-bottom: 8px;
         line-height: 1.3;
+        min-height: 2.9rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
     .rec-title a {
         color: #F8FAFC;
