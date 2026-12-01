@@ -1,12 +1,12 @@
 """
-Hybrid Movie Recommendation System - Interactive Streamlit Dashboard
+CineAI — Hybrid Movie Recommendation System Dashboard
 Supports both:
   1. Full exported artifacts from the Google Colab notebook (artifacts/ folder)
   2. Built-in demo mode when artifacts are not yet exported
 """
 
-import os
 import pickle
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -19,10 +19,10 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 # ---------------------------------------------------------------------------
-# Page Configuration & Styling
+# Page Configuration & AI-Era Glassmorphic Styling
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Hybrid Movie Recommendation System",
+    page_title="CineAI • Hybrid Movie Recommender",
     page_icon="🎬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -31,48 +31,133 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .metric-card {
-        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-        border: 1px solid #334155;
-        border-radius: 12px;
-        padding: 16px 20px;
-        color: #f8fafc;
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', sans-serif;
+    }
+
+    /* Hero Banner */
+    .ai-hero {
+        background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.18), transparent 45%),
+                    radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.18), transparent 45%),
+                    linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 18px;
+        padding: 26px 30px;
+        margin-bottom: 20px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .ai-hero-badge {
+        display: inline-block;
+        background: linear-gradient(90deg, rgba(56,189,248,0.2), rgba(168,85,247,0.2));
+        border: 1px solid rgba(56,189,248,0.45);
+        color: #7dd3fc;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 4px 12px;
+        border-radius: 999px;
         margin-bottom: 10px;
     }
+    .ai-hero-title {
+        font-size: 2.05rem;
+        font-weight: 800;
+        background: linear-gradient(90deg, #f8fafc 0%, #7dd3fc 50%, #c084fc 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin: 0 0 6px 0;
+        line-height: 1.2;
+    }
+    .ai-hero-sub {
+        color: #cbd5e1;
+        font-size: 0.95rem;
+        margin: 0;
+    }
+
+    /* Glassmorphic KPI Cards */
+    .metric-card {
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.92));
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(56, 189, 248, 0.22);
+        border-radius: 14px;
+        padding: 16px 20px;
+        color: #f8fafc;
+        margin-bottom: 12px;
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .metric-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(56, 189, 248, 0.55);
+    }
     .metric-label {
-        font-size: 0.85rem;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
         color: #94a3b8;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
+        font-weight: 600;
     }
     .metric-value {
-        font-size: 1.6rem;
+        font-size: 1.55rem;
+        font-weight: 800;
+        background: linear-gradient(90deg, #38bdf8, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    /* Top-3 AI Spotlight Cards */
+    .rec-card {
+        background: linear-gradient(160deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+        border: 1px solid rgba(129, 140, 248, 0.3);
+        border-radius: 16px;
+        padding: 18px 20px;
+        height: 100%;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .rec-rank {
+        display: inline-block;
+        background: linear-gradient(90deg, #0ea5e9, #8b5cf6);
+        color: #ffffff;
+        font-size: 0.72rem;
         font-weight: 700;
-        color: #38bdf8;
-    }
-    .badge-cold {
-        background-color: #0284c7;
-        color: white;
         padding: 3px 10px;
         border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
+        margin-bottom: 8px;
     }
-    .badge-warm {
-        background-color: #d97706;
+    .rec-title {
+        font-size: 1.12rem;
+        font-weight: 700;
+        color: #f8fafc;
+        margin-bottom: 6px;
+    }
+    .rec-meta {
+        font-size: 0.82rem;
+        color: #94a3b8;
+        margin-bottom: 10px;
+    }
+    .rec-why {
+        font-size: 0.83rem;
+        color: #e2e8f0;
+        background: rgba(56, 189, 248, 0.08);
+        border-left: 3px solid #38bdf8;
+        padding: 8px 10px;
+        border-radius: 6px;
+    }
+
+    /* Status Badges */
+    .badge-cold, .badge-warm, .badge-active {
         color: white;
-        padding: 3px 10px;
+        padding: 4px 12px;
         border-radius: 999px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
+        display: inline-block;
     }
-    .badge-active {
-        background-color: #059669;
-        color: white;
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-    }
+    .badge-cold { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .badge-warm { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    .badge-active { background: linear-gradient(90deg, #059669, #10b981); }
     </style>
     """,
     unsafe_allow_html=True,
@@ -84,7 +169,7 @@ ARTIFACTS_DIR = Path(__file__).parent / "artifacts"
 # ---------------------------------------------------------------------------
 # Data & Model Loading
 # ---------------------------------------------------------------------------
-@st.cache_resource(show_spinner="Loading recommendation engine...")
+@st.cache_resource(show_spinner="Initializing CineAI recommendation engine...")
 def load_engine():
     """Load exported Colab artifacts if available; otherwise build a clean demo."""
     meta_path = ARTIFACTS_DIR / "model_artifacts.pkl"
@@ -139,7 +224,6 @@ def load_engine():
     bi = (demo_movies["vote_average"].to_numpy() - 7.5).astype(np.float32) * 0.4
     mu = 3.65
 
-    # Synthetic user rating history
     rows = []
     for u in sample_users:
         rated_idx = rng.choice(n_movies, size=rng.integers(4, 9), replace=False)
@@ -204,7 +288,6 @@ def recommend(engine, movie_title: str, user_id: int, mode: str, top_n: int, exc
     movie_to_cb_idx = {int(mid): i for i, mid in enumerate(sf["tmdbId"])}
     mf_to_cb = np.array([movie_to_cb_idx[int(mid)] for mid in movie_ids], dtype=np.int32)
 
-    # 1. Content scores for selected movie
     match = sf[sf["title"].str.lower() == movie_title.lower()]
     if match.empty:
         return pd.DataFrame(), (0.5, 0.5, "N/A")
@@ -213,7 +296,6 @@ def recommend(engine, movie_title: str, user_id: int, mode: str, top_n: int, exc
     cb_raw = cos_sim[query_cb_idx].toarray().flatten()[mf_to_cb]
     cb_norm = minmax_norm(cb_raw)
 
-    # 2. Collaborative scores for selected user
     u_idx = engine["final_user_to_idx"][user_id]
     cf_raw = (
         engine["final_global_mean"]
@@ -224,7 +306,6 @@ def recommend(engine, movie_title: str, user_id: int, mode: str, top_n: int, exc
     cf_raw = np.clip(cf_raw, 0.5, 5.0)
     cf_norm = minmax_norm(cf_raw)
 
-    # 3. Weights
     ratings_df = engine["user_movie_ratings"]
     user_history = ratings_df[ratings_df["userId"] == user_id]
     cw, colw, profile_state = get_adaptive_weights(len(user_history))
@@ -239,7 +320,6 @@ def recommend(engine, movie_title: str, user_id: int, mode: str, top_n: int, exc
     else:
         final_score = cw * cb_norm + colw * cf_norm
 
-    # Build result frame
     res = pd.DataFrame(
         {
             "tmdbId": movie_ids,
@@ -250,9 +330,7 @@ def recommend(engine, movie_title: str, user_id: int, mode: str, top_n: int, exc
         }
     )
 
-    # Exclude query movie itself
     res = res[res["tmdbId"] != query_tmdb_id]
-
     if exclude_watched:
         watched_ids = set(user_history["tmdbId"].tolist())
         res = res[~res["tmdbId"].isin(watched_ids)]
@@ -264,6 +342,20 @@ def recommend(engine, movie_title: str, user_id: int, mode: str, top_n: int, exc
     return res, (cw, colw, profile_state)
 
 
+def build_ai_explanation(row, seed_title: str, mode: str) -> str:
+    cb = row["Content Score"]
+    pred = row["Predicted Rating"]
+    if mode == "Content-Based Only":
+        return f"High metadata & plot similarity ({cb:.0%}) to {seed_title}."
+    if mode == "Collaborative Filtering Only":
+        return f"Strong latent taste match — predicted {pred:.2f}★ for your profile."
+    if cb >= 0.45 and pred >= 3.8:
+        return f"Dual AI match: closely aligns with {seed_title} ({cb:.0%}) & predicted {pred:.2f}★."
+    if cb >= 0.45:
+        return f"Content-driven match: shares strong genre/theme DNA with {seed_title}."
+    return f"Taste-driven match: collaborative SVD predicts a {pred:.2f}★ rating."
+
+
 # ---------------------------------------------------------------------------
 # Main App Layout
 # ---------------------------------------------------------------------------
@@ -272,37 +364,45 @@ sf = engine["selected_features"]
 ratings_df = engine["user_movie_ratings"]
 
 # Sidebar
-st.sidebar.title("🎬 Hybrid Recommender")
+st.sidebar.markdown("## 🧠 CineAI Control Panel")
 if engine["is_demo"]:
-    st.sidebar.warning(
-        "Running in **Built-in Demo Mode**. To use your full 4,634-movie Colab model, export `artifacts/` from Colab (see instructions below)."
-    )
+    st.sidebar.warning("Demo Mode active. Place exported `artifacts/` next to `app.py` for full dataset.")
 else:
-    st.sidebar.success("Connected to **Full Trained Colab Model**!")
+    st.sidebar.success("Connected to **Full Trained Colab Model**")
 
-st.sidebar.subheader("Recommendation Controls")
+st.sidebar.markdown("---")
 movie_titles = sorted(sf["title"].dropna().unique().tolist())
 default_movie_idx = movie_titles.index("Avatar") if "Avatar" in movie_titles else 0
-selected_movie = st.sidebar.selectbox("Reference Movie (Content Seed)", movie_titles, index=default_movie_idx)
+selected_movie = st.sidebar.selectbox("🎥 Reference Movie (Content Seed)", movie_titles, index=default_movie_idx)
 
 available_users = sorted(list(engine["final_user_to_idx"].keys()))
-selected_user = st.sidebar.selectbox("Target User ID (Collaborative Profile)", available_users, index=0)
+selected_user = st.sidebar.selectbox("👤 Target User ID", available_users, index=0)
 
 mode = st.sidebar.radio(
-    "Recommendation Mode",
+    "⚡ AI Fusion Mode",
     ["Adaptive Hybrid", "Content-Based Only", "Collaborative Filtering Only"],
 )
-top_n = st.sidebar.slider("Top-N Recommendations", min_value=5, max_value=min(20, len(sf) - 1), value=min(10, len(sf) - 1))
+top_n = st.sidebar.slider("🎯 Top-N Recommendations", min_value=5, max_value=min(20, len(sf) - 1), value=min(10, len(sf) - 1))
 exclude_watched = st.sidebar.checkbox("Exclude Already Watched Movies", value=True)
 
-use_custom_weights = st.sidebar.checkbox("Override Adaptive Weights Manually", value=False)
-custom_cw = st.sidebar.slider("Content Weight", 0.0, 1.0, 0.50, 0.05) if use_custom_weights else None
+use_custom_weights = st.sidebar.checkbox("Manual Weight Override", value=False)
+custom_cw = st.sidebar.slider("Content Weight (α)", 0.0, 1.0, 0.50, 0.05) if use_custom_weights else None
 
-# Header
-st.title("🎬 Hybrid Movie Recommendation System Dashboard")
-st.caption("Combining **TF-IDF + Cosine Similarity** (Content-Based) with **Biased Matrix Factorization / SVD** (Collaborative Filtering)")
+# AI Hero Header
+st.markdown(
+    """
+    <div class="ai-hero">
+        <div class="ai-hero-badge">AI-Powered Personalization Engine • TF-IDF + Biased SVD</div>
+        <h1 class="ai-hero-title">CineAI Hybrid Movie Recommendation Studio</h1>
+        <p class="ai-hero-sub">
+            Real-time fusion of Content-Based Metadata Intelligence (Cosine Similarity) and Collaborative Latent Factor Modeling (Matrix Factorization).
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-# Top KPI Row
+# KPI Row
 user_rating_count = len(ratings_df[ratings_df["userId"] == selected_user])
 cw, colw, profile_state = get_adaptive_weights(user_rating_count)
 if custom_cw is not None:
@@ -310,28 +410,28 @@ if custom_cw is not None:
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Total Movies</div><div class="metric-value">{len(sf):,}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="metric-card"><div class="metric-label">Indexed Movies</div><div class="metric-value">{len(sf):,}</div></div>', unsafe_allow_html=True)
 with c2:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Trained Users</div><div class="metric-value">{len(available_users):,}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="metric-card"><div class="metric-label">User Profiles</div><div class="metric-value">{len(available_users):,}</div></div>', unsafe_allow_html=True)
 with c3:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Test RMSE / MAE</div><div class="metric-value">{engine.get("rmse", 0.7925):.4f} / {engine.get("mae", 0.5953):.4f}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="metric-card"><div class="metric-label">Model Error (RMSE / MAE)</div><div class="metric-value">{engine.get("rmse", 0.7925):.4f} / {engine.get("mae", 0.5953):.4f}</div></div>', unsafe_allow_html=True)
 with c4:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Active Weights (CB / CF)</div><div class="metric-value">{cw:.2f} / {colw:.2f}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="metric-card"><div class="metric-label">Fusion Weights (CB / CF)</div><div class="metric-value">{cw:.2f} / {colw:.2f}</div></div>', unsafe_allow_html=True)
 
 # Tabs
 tab1, tab2, tab3, tab4 = st.tabs(
-    ["🎯 Hybrid Recommendations", "🔍 Movie Explorer", "📊 Model Evaluation", "👤 User Profile"]
+    ["✨ AI Recommendations", "🔍 Movie Intelligence", "📊 Model Evaluation", "👤 User DNA"]
 )
 
 # ---------------------------------------------------------------------------
-# TAB 1: Recommendations
+# TAB 1: AI Recommendations
 # ---------------------------------------------------------------------------
 with tab1:
-    st.subheader(f"Top {top_n} Recommendations for User `{selected_user}` based on *{selected_movie}*")
     badge_cls = "badge-cold" if user_rating_count < 10 else ("badge-active" if user_rating_count > 100 else "badge-warm")
     st.markdown(
-        f'User Profile State: <span class="{badge_cls}">{profile_state}</span> &nbsp;|&nbsp; '
-        f'Rated Movies: **{user_rating_count}** &nbsp;|&nbsp; Mode: **{mode}**',
+        f'### Top {top_n} Personalized Picks for User `{selected_user}` &nbsp; '
+        f'<span class="{badge_cls}">{profile_state}</span> &nbsp; '
+        f'<span style="color:#94a3b8;font-size:0.9rem;">Seed: <b>{selected_movie}</b> • Mode: <b>{mode}</b></span>',
         unsafe_allow_html=True,
     )
 
@@ -339,26 +439,52 @@ with tab1:
     if recs.empty:
         st.info("No recommendations found with current filters.")
     else:
+        # Top-3 AI Spotlight Cards
+        top3 = recs.head(3)
+        card_cols = st.columns(len(top3))
+        for i, (_, row) in enumerate(top3.iterrows()):
+            genres_str = str(row.get("genres_text", "")).replace(" ", " • ").title() or "General"
+            director_str = str(row.get("director_text", "")).title() or "N/A"
+            why_text = build_ai_explanation(row, selected_movie, mode)
+            with card_cols[i]:
+                st.markdown(
+                    f"""
+                    <div class="rec-card">
+                        <div class="rec-rank">#{i + 1} AI Match • {row['Hybrid Score']:.1%}</div>
+                        <div class="rec-title">{row['title']}</div>
+                        <div class="rec-meta">
+                            ⭐ Pred: <b>{row['Predicted Rating']:.2f}★</b> &nbsp;|&nbsp; TMDB: <b>{row.get('vote_average', 'N/A')}</b><br/>
+                            🎭 {genres_str[:48]}<br/>
+                            🎬 Dir: {director_str}
+                        </div>
+                        <div class="rec-why"><b>Why AI picked this:</b> {why_text}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+        st.markdown("<br/>", unsafe_allow_html=True)
         display_cols = [c for c in ["title", "genres_text", "director_text", "vote_average", "Predicted Rating", "Content Score", "Collaborative Score", "Hybrid Score"] if c in recs.columns]
         st.dataframe(recs[display_cols], width="stretch")
 
-        # Score breakdown chart
         fig = go.Figure()
         fig.add_trace(go.Bar(name="Content Score", x=recs["title"], y=recs["Content Score"], marker_color="#38bdf8"))
         fig.add_trace(go.Bar(name="Collaborative Score", x=recs["title"], y=recs["Collaborative Score"], marker_color="#34d399"))
-        fig.add_trace(go.Scatter(name="Hybrid Score", x=recs["title"], y=recs["Hybrid Score"], mode="lines+markers", line=dict(color="#f59e0b", width=3)))
+        fig.add_trace(go.Scatter(name="Hybrid Score", x=recs["title"], y=recs["Hybrid Score"], mode="lines+markers", line=dict(color="#c084fc", width=3)))
         fig.update_layout(
             barmode="group",
-            title="Recommendation Score Breakdown (Content vs Collaborative vs Hybrid)",
+            title="AI Score Decomposition (Content vs. Collaborative vs. Hybrid)",
             xaxis_title="Recommended Movie",
             yaxis_title="Normalized Score",
             height=420,
             template="plotly_dark",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(15,23,42,0.5)",
         )
         st.plotly_chart(fig, width="stretch")
 
 # ---------------------------------------------------------------------------
-# TAB 2: Movie Explorer
+# TAB 2: Movie Intelligence
 # ---------------------------------------------------------------------------
 with tab2:
     movie_row = sf[sf["title"] == selected_movie].iloc[0]
@@ -366,21 +492,21 @@ with tab2:
     col_a, col_b = st.columns([2, 1])
     with col_a:
         if "overview" in movie_row and pd.notna(movie_row["overview"]):
-            st.write("**Overview:**", movie_row["overview"])
+            st.write("**Plot Overview:**", movie_row["overview"])
         if "genres_text" in movie_row:
-            st.write("**Genres:**", movie_row["genres_text"])
+            st.write("**Genres:**", str(movie_row["genres_text"]).title())
         if "director_text" in movie_row:
-            st.write("**Director:**", movie_row["director_text"])
+            st.write("**Director:**", str(movie_row["director_text"]).title())
         if "cast_text" in movie_row:
-            st.write("**Top Cast:**", movie_row["cast_text"])
+            st.write("**Top Cast:**", str(movie_row["cast_text"]).title())
     with col_b:
-        st.metric("TMDB Rating", f"{movie_row.get('vote_average', 'N/A')}")
-        st.metric("Popularity", f"{round(float(movie_row.get('popularity', 0)), 2)}")
+        st.metric("TMDB Rating", f"{movie_row.get('vote_average', 'N/A')} ★")
+        st.metric("Popularity Index", f"{round(float(movie_row.get('popularity', 0)), 2)}")
         if "release_year" in movie_row and pd.notna(movie_row["release_year"]):
             st.metric("Release Year", f"{int(movie_row['release_year'])}")
 
     st.divider()
-    st.subheader(f"Pure Content-Based Similar Movies to *{selected_movie}*")
+    st.subheader(f"Semantic Nearest Neighbors for *{selected_movie}*")
     cb_recs, _ = recommend(engine, selected_movie, selected_user, "Content-Based Only", top_n, False, None)
     st.dataframe(cb_recs[[c for c in ["title", "genres_text", "director_text", "Content Score"] if c in cb_recs.columns]], width="stretch")
 
@@ -391,28 +517,40 @@ with tab3:
     st.subheader("📈 Comparative Model Evaluation (Unified Test Cohort)")
     eval_df = engine["all_metrics_df"]
 
-    k_choice = st.selectbox("Select Evaluation Cutoff (K)", sorted(eval_df["K"].unique().tolist()), index=1 if 10 in eval_df["K"].values else 0)
+    k_choice = st.selectbox("Evaluation Cutoff (K)", sorted(eval_df["K"].unique().tolist()), index=1 if 10 in eval_df["K"].values else 0)
     k_df = eval_df[eval_df["K"] == k_choice].drop(columns=["K"]).reset_index(drop=True)
     st.dataframe(k_df.style.highlight_max(axis=0, subset=[c for c in k_df.columns if c != "Model"], color="#065f46"), width="stretch")
 
     col_p1, col_p2 = st.columns(2)
     with col_p1:
         melted = k_df.melt(id_vars="Model", value_vars=["Precision@K", "Recall@K", "F1@K", "NDCG@K", "MAP@K"], var_name="Metric", value_name="Score")
-        fig_bar = px.bar(melted, x="Metric", y="Score", color="Model", barmode="group", title=f"Ranking Metrics Comparison (K = {k_choice})", template="plotly_dark")
+        fig_bar = px.bar(
+            melted, x="Metric", y="Score", color="Model", barmode="group",
+            title=f"Ranking Metrics Comparison (K = {k_choice})",
+            template="plotly_dark",
+            color_discrete_sequence=["#38bdf8", "#34d399", "#a855f7"],
+        )
+        fig_bar.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(15,23,42,0.5)")
         st.plotly_chart(fig_bar, width="stretch")
 
     with col_p2:
-        fig_k = px.line(eval_df, x="K", y="NDCG@K", color="Model", markers=True, title="NDCG@K Across Cutoff Values", template="plotly_dark")
+        fig_k = px.line(
+            eval_df, x="K", y="NDCG@K", color="Model", markers=True,
+            title="NDCG@K Across Cutoff Values",
+            template="plotly_dark",
+            color_discrete_sequence=["#38bdf8", "#34d399", "#a855f7"],
+        )
+        fig_k.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(15,23,42,0.5)")
         st.plotly_chart(fig_k, width="stretch")
 
     with st.expander("How to Export Full Colab Artifacts for This Dashboard"):
         st.code(
-            """# Run this cell at the end of your Colab notebook, then download the 'artifacts' folder:
-import os, pickle
+            """import os, pickle
 from scipy.sparse import save_npz
 
 os.makedirs("artifacts", exist_ok=True)
 save_npz("artifacts/cosine_sim.npz", cosine_sim)
+
 export_cols = [c for c in ["tmdbId", "title", "genres_text", "director_text", "cast_text", "overview", "popularity", "vote_average", "release_year"] if c in selected_features.columns]
 with open("artifacts/model_artifacts.pkl", "wb") as f:
     pickle.dump({
@@ -436,10 +574,10 @@ print("Exported artifacts/ successfully!")""",
         )
 
 # ---------------------------------------------------------------------------
-# TAB 4: User Profile
+# TAB 4: User DNA
 # ---------------------------------------------------------------------------
 with tab4:
-    st.subheader(f"👤 User `{selected_user}` Rating History")
+    st.subheader(f"🧬 User `{selected_user}` Preference DNA")
     u_hist = ratings_df[ratings_df["userId"] == selected_user].merge(
         sf[[c for c in ["tmdbId", "title", "genres_text"] if c in sf.columns]].drop_duplicates("tmdbId"),
         on="tmdbId",
@@ -451,6 +589,25 @@ with tab4:
     else:
         m1, m2, m3 = st.columns(3)
         m1.metric("Total Ratings", len(u_hist))
-        m2.metric("Average Rating Given", f"{u_hist['rating'].mean():.2f}")
+        m2.metric("Average Rating Given", f"{u_hist['rating'].mean():.2f} ★")
         m3.metric("Profile Type", profile_state)
+
+        uc1, uc2 = st.columns(2)
+        with uc1:
+            if "genres_text" in u_hist.columns:
+                genre_tokens = []
+                for g in u_hist["genres_text"].dropna():
+                    genre_tokens.extend(str(g).split())
+                if genre_tokens:
+                    gdf = pd.DataFrame(Counter(genre_tokens).most_common(10), columns=["Genre", "Count"])
+                    fig_g = px.bar(gdf, x="Count", y="Genre", orientation="h", title="Top Watched Genres", template="plotly_dark", color_discrete_sequence=["#38bdf8"])
+                    fig_g.update_layout(yaxis=dict(autorange="reversed"), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(15,23,42,0.5)")
+                    st.plotly_chart(fig_g, width="stretch")
+        with uc2:
+            r_counts = u_hist["rating"].value_counts().sort_index().reset_index()
+            r_counts.columns = ["Rating", "Count"]
+            fig_r = px.bar(r_counts, x="Rating", y="Count", title="User Rating Distribution", template="plotly_dark", color_discrete_sequence=["#c084fc"])
+            fig_r.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(15,23,42,0.5)")
+            st.plotly_chart(fig_r, width="stretch")
+
         st.dataframe(u_hist[[c for c in ["title", "genres_text", "rating"] if c in u_hist.columns]].head(25), width="stretch")
