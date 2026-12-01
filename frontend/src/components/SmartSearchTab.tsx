@@ -273,13 +273,6 @@ export function SmartSearchTab({ userId, mode, customCw }: Props) {
           </div>
         )}
 
-        {!query.trim() && (
-          <div className="mt-4 text-xs text-slate-400">
-            Try searching: <span className="text-sky-300">Incepton</span>,{" "}
-            <span className="text-sky-300">Intersteller</span>, <span className="text-sky-300">Avtar</span>,{" "}
-            <span className="text-sky-300">Narutoo</span>, or <span className="text-sky-300">Batman</span>.
-          </div>
-        )}
         {query.trim().length >= 2 && !loading && filteredResults.length === 0 && (
           <div className="mt-4 rounded-xl border border-slate-700/70 bg-slate-900/60 px-4 py-3 text-sm text-slate-300">
             No matching titles found for "{query}". Try another spelling or reset filters.

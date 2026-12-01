@@ -445,8 +445,6 @@ else:
 
 if tmdb.is_configured():
     st.sidebar.info("TMDB Live Search: **Enabled**")
-else:
-    st.sidebar.caption("Tip: Set `TMDB_API_KEY` in `.env` or Streamlit Secrets to unlock live global search for unseen releases like *Dhurandhar*.")
 
 st.sidebar.markdown("---")
 movie_titles = sorted(sf["title"].dropna().unique().tolist())
@@ -550,10 +548,7 @@ with tab_discover:
 
     trimmed_q = search_query.strip()
     if not trimmed_q:
-        st.info(
-            "Start typing a title above — typo-tolerant search supports **Movies, Anime, TV Shows, Web Series & Documentaries** "
-            "(try `Dhurndar`, `Incepton`, `Intersteller`, `Narutoo`, `Demon slayer`, `Breaking Bad`, or `Avtar`)."
-        )
+        pass
     elif len(trimmed_q) < 2:
         st.caption("Type at least 2 characters for live autocomplete suggestions...")
     else:
