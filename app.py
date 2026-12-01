@@ -587,7 +587,9 @@ with tab_discover:
         else:
             # Live Autocomplete Suggestion Selector (supports keyboard arrow keys & Enter)
             suggestion_labels = [
-                f"[{r['category']}] {r['title']} ({r.get('release_year', 'N/A')}) • {r.get('original_language', 'N/A')} • ★ {r.get('vote_average', 0.0)}"
+                f"[{r['category']}] {r['title']}"
+                + (f" ({r['release_year']})" if r.get("release_year") and r.get("release_year") != "N/A" else "")
+                + f" • {r.get('original_language', 'N/A')} • ★ {r.get('vote_average', 0.0)}"
                 for r in results
             ]
             chosen_idx = st.selectbox(
@@ -605,6 +607,8 @@ with tab_discover:
                 cat = item.get("category", "Movies")
                 match_pct = f"{min(99.9, float(item.get('fuzzy_similarity', 75.0))):.1f}%"
                 overview_snip = (item.get("overview") or "Select to view full metadata and AI recommendations.")[:110]
+                year_val = item.get("release_year", "N/A")
+                year_html = f"<span>•</span><span>📅 <b>{year_val}</b></span>" if year_val and year_val != "N/A" else ""
                 with res_cols[idx % 3]:
                     st.markdown(
                         f"""
@@ -619,8 +623,7 @@ with tab_discover:
                                     <span>⭐ TMDB: <b>{item.get('vote_average', 0.0)}</b></span>
                                     <span>•</span>
                                     <span>🌐 <b>{item.get('original_language', 'N/A')}</b></span>
-                                    <span>•</span>
-                                    <span>📅 <b>{item.get('release_year', 'N/A')}</b></span>
+                                    {year_html}
                                 </div>
                             </div>
                             <div class="rec-why">{overview_snip}...</div>

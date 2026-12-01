@@ -297,7 +297,8 @@ export function SmartSearchTab({ userId, mode, customCw }: Props) {
                 </div>
                 <div className="line-clamp-2 text-base font-bold text-slate-50">{item.title}</div>
                 <div className="mt-1.5 text-xs text-slate-300">
-                  ⭐ <strong>{item.vote_average}</strong> • {item.original_language} • {item.release_year}
+                  ⭐ <strong>{item.vote_average}</strong> • {item.original_language}
+                  {item.release_year && item.release_year !== "N/A" ? ` • ${item.release_year}` : ""}
                 </div>
                 <p className="mt-2 line-clamp-2 text-xs text-slate-400">
                   {item.overview || "Select to view full metadata and AI recommendations."}
