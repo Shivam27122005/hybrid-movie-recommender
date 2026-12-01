@@ -533,13 +533,14 @@ with tab_discover:
             "Category",
             ["All", "Movies", "Anime", "TV Shows", "Documentaries"],
             index=0,
+            key="disc_cat",
         )
     with fc2:
-        lang_filter = st.selectbox("Language", ["All", "EN", "HI", "JA", "KO", "TA", "TE", "PA"], index=0)
+        lang_filter = st.selectbox("Language", ["All", "EN", "HI", "JA", "KO", "TA", "TE", "PA"], index=0, key="disc_lang")
     with fc3:
-        min_year_filter = st.number_input("Min Release Year", min_value=1900, max_value=2030, value=1900, step=1)
+        min_year_filter = st.number_input("Min Release Year", min_value=1900, max_value=2030, value=1900, step=1, key="disc_year")
     with fc4:
-        min_rating_search = st.slider("Min Rating", 0.0, 9.5, 0.0, 0.5)
+        min_rating_search = st.slider("Min Rating", 0.0, 9.5, 0.0, 0.5, key="disc_rating")
 
     trimmed_q = search_query.strip()
     if not trimmed_q:
@@ -563,7 +564,8 @@ with tab_discover:
                 st.button(f"Use '{dym}'", key="use_dym_btn", width="stretch", on_click=_apply_dym, args=(dym,))
 
         # Apply Language, Year, and Rating filters to search results
-        results = search_payload.get("results", [])
+        raw_results = search_payload.get("results", [])
+        results = list(raw_results)
         if lang_filter != "All":
             results = [r for r in results if str(r.get("original_language", "")).upper() == lang_filter]
         if min_year_filter > 1900:
@@ -574,10 +576,21 @@ with tab_discover:
         if min_rating_search > 0.0:
             results = [r for r in results if float(r.get("vote_average") or 0.0) >= min_rating_search]
 
-        if not results:
+        def _reset_search_filters():
+            st.session_state["disc_cat"] = "All"
+            st.session_state["disc_lang"] = "All"
+            st.session_state["disc_year"] = 1900
+            st.session_state["disc_rating"] = 0.0
+
+        if not results and raw_results:
             st.warning(
-                f"No results found for **'{trimmed_q}'** under current filters. "
-                "Try checking spelling, switching Category to **All**, or lowering the rating/year filter."
+                f"Found **{len(raw_results)}** match(es) for **'{trimmed_q}'**, but they were hidden by your active filters "
+                f"(Language: `{lang_filter}`, Min Year: `{min_year_filter}`, Min Rating: `{min_rating_search}`)."
+            )
+            st.button("↺ Reset Filters & Show Matches", on_click=_reset_search_filters)
+        elif not results:
+            st.warning(
+                f"No results found for **'{trimmed_q}'**. Try checking spelling or switching Category to **All**."
             )
         else:
             # Live Autocomplete Suggestion Selector (supports keyboard arrow keys & Enter)
