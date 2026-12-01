@@ -8,6 +8,7 @@ Supports both:
 import pickle
 from collections import Counter
 from pathlib import Path
+from urllib.parse import quote_plus
 
 import numpy as np
 import pandas as pd
@@ -252,6 +253,48 @@ st.markdown(
         color: #F8FAFC;
         margin-bottom: 8px;
         line-height: 1.3;
+    }
+    .rec-title a {
+        color: #F8FAFC;
+        text-decoration: none;
+        transition: color 0.2s ease;
+    }
+    .rec-title a:hover {
+        color: #38BDF8;
+        text-decoration: underline;
+    }
+    .rec-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+    }
+    .rec-btn {
+        flex: 1;
+        text-align: center;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .rec-btn-yt {
+        background: rgba(239, 68, 68, 0.14);
+        border: 1px solid rgba(239, 68, 68, 0.38);
+        color: #FCA5A5 !important;
+    }
+    .rec-btn-yt:hover {
+        background: rgba(239, 68, 68, 0.26);
+        border-color: rgba(239, 68, 68, 0.65);
+    }
+    .rec-btn-tmdb {
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #7DD3FC !important;
+    }
+    .rec-btn-tmdb:hover {
+        background: rgba(56, 189, 248, 0.24);
+        border-color: rgba(56, 189, 248, 0.65);
     }
     .rec-ratings {
         display: flex;
@@ -606,6 +649,8 @@ with tab1:
             genre_pills = "".join(f'<span class="genre-pill">{g}</span>' for g in raw_genres) or '<span class="genre-pill">Cinema</span>'
             director_str = str(row.get("director_text", "")).title() or "N/A"
             why_text = build_ai_explanation(row, selected_movie, mode)
+            yt_url = f"https://www.youtube.com/results?search_query={quote_plus(str(row['title']) + ' movie')}"
+            tmdb_url = f"https://www.themoviedb.org/movie/{int(row['tmdbId'])}"
             with card_cols[i]:
                 st.markdown(
                     f"""
@@ -615,7 +660,7 @@ with tab1:
                                 <span class="rec-rank">#{i + 1} Recommended</span>
                                 <span class="rec-match">{row['Hybrid Score']:.1%} AI Match</span>
                             </div>
-                            <div class="rec-title">{row['title']}</div>
+                            <div class="rec-title"><a href="{yt_url}" target="_blank" rel="noopener noreferrer">{row['title']} ↗</a></div>
                             <div class="rec-ratings">
                                 <span>⭐ Predicted: <b>{row['Predicted Rating']:.2f}★</b></span>
                                 <span>•</span>
@@ -624,7 +669,13 @@ with tab1:
                             <div class="rec-genres">{genre_pills}</div>
                             <div class="rec-director">🎬 Director: <b>{director_str}</b></div>
                         </div>
-                        <div class="rec-why"><b>Why AI picked this:</b> {why_text}</div>
+                        <div>
+                            <div class="rec-why"><b>Why AI picked this:</b> {why_text}</div>
+                            <div class="rec-actions">
+                                <a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
+                                <a class="rec-btn rec-btn-tmdb" href="{tmdb_url}" target="_blank" rel="noopener noreferrer">🎞️ TMDB Info</a>
+                            </div>
+                        </div>
                     </div>
                     """,
                     unsafe_allow_html=True,
