@@ -1,5 +1,5 @@
 """
-CineAI — Hybrid Movie Recommendation System Dashboard
+Hybrid Movie Recommender — An AI-Powered Personalized Movie Recommendation System
 Supports both:
   1. Full exported artifacts from the Google Colab notebook (artifacts/ folder)
   2. Built-in demo mode when artifacts are not yet exported
@@ -19,10 +19,10 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 # ---------------------------------------------------------------------------
-# Page Configuration & AI-Era Glassmorphic Styling
+# Page Configuration & Premium Cinematic Dark Theme (#080B16)
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="CineAI • Hybrid Movie Recommender",
+    page_title="Hybrid Movie Recommender",
     page_icon="🎬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -34,130 +34,274 @@ st.markdown(
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
     html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #F8FAFC;
+    }
+
+    /* Global Deep Dark Navy Canvas */
+    .stApp, [data-testid="stAppViewContainer"] {
+        background-color: #080B16;
+        background-image:
+            radial-gradient(ellipse 80% 50% at 20% -10%, rgba(56, 189, 248, 0.09), transparent),
+            radial-gradient(ellipse 60% 45% at 85% 0%, rgba(167, 139, 250, 0.09), transparent);
+    }
+    [data-testid="stHeader"] {
+        background-color: rgba(8, 11, 22, 0.75);
+        backdrop-filter: blur(12px);
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0C1224 0%, #080B16 100%);
+        border-right: 1px solid rgba(148, 163, 184, 0.12);
     }
 
     /* Hero Banner */
     .ai-hero {
-        background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.18), transparent 45%),
-                    radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.18), transparent 45%),
-                    linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%);
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        border-radius: 18px;
-        padding: 26px 30px;
-        margin-bottom: 20px;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        position: relative;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 90% 15%, rgba(56, 189, 248, 0.16), transparent 42%),
+            radial-gradient(circle at 10% 85%, rgba(167, 139, 250, 0.16), transparent 42%),
+            linear-gradient(135deg, rgba(21, 28, 46, 0.94) 0%, rgba(15, 23, 42, 0.96) 100%);
+        border: 1px solid rgba(56, 189, 248, 0.22);
+        border-radius: 20px;
+        padding: 30px 34px;
+        margin-bottom: 22px;
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .ai-hero-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
     }
     .ai-hero-badge {
-        display: inline-block;
-        background: linear-gradient(90deg, rgba(56,189,248,0.2), rgba(168,85,247,0.2));
-        border: 1px solid rgba(56,189,248,0.45);
-        color: #7dd3fc;
-        font-size: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(167, 139, 250, 0.14));
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        color: #38BDF8;
+        font-size: 0.72rem;
         font-weight: 700;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.11em;
         text-transform: uppercase;
+        padding: 5px 14px;
+        border-radius: 999px;
+    }
+    .ai-live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #A78BFA;
+        background: rgba(167, 139, 250, 0.12);
+        border: 1px solid rgba(167, 139, 250, 0.32);
         padding: 4px 12px;
         border-radius: 999px;
-        margin-bottom: 10px;
     }
     .ai-hero-title {
-        font-size: 2.05rem;
+        font-size: 2.35rem;
         font-weight: 800;
-        background: linear-gradient(90deg, #f8fafc 0%, #7dd3fc 50%, #c084fc 100%);
+        letter-spacing: -0.02em;
+        background: linear-gradient(95deg, #F8FAFC 0%, #38BDF8 52%, #A78BFA 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        margin: 0 0 6px 0;
-        line-height: 1.2;
+        margin: 0 0 8px 0;
+        line-height: 1.15;
     }
     .ai-hero-sub {
-        color: #cbd5e1;
-        font-size: 0.95rem;
+        color: #94A3B8;
+        font-size: 1.02rem;
+        font-weight: 400;
         margin: 0;
     }
 
-    /* Glassmorphic KPI Cards */
+    /* Glassmorphic Statistics Cards */
     .metric-card {
-        background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.92));
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(56, 189, 248, 0.22);
-        border-radius: 14px;
-        padding: 16px 20px;
-        color: #f8fafc;
-        margin-bottom: 12px;
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    .metric-card:hover {
-        transform: translateY(-2px);
-        border-color: rgba(56, 189, 248, 0.55);
-    }
-    .metric-label {
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #94a3b8;
-        margin-bottom: 6px;
-        font-weight: 600;
-    }
-    .metric-value {
-        font-size: 1.55rem;
-        font-weight: 800;
-        background: linear-gradient(90deg, #38bdf8, #818cf8);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    /* Top-3 AI Spotlight Cards */
-    .rec-card {
-        background: linear-gradient(160deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
-        border: 1px solid rgba(129, 140, 248, 0.3);
+        background: linear-gradient(155deg, rgba(21, 28, 46, 0.9) 0%, rgba(13, 18, 33, 0.94) 100%);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgba(56, 189, 248, 0.18);
         border-radius: 16px;
         padding: 18px 20px;
-        height: 100%;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        color: #F8FAFC;
+        margin-bottom: 14px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .metric-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(56, 189, 248, 0.5);
+        box-shadow: 0 14px 34px rgba(56, 189, 248, 0.12);
+    }
+    .metric-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+    }
+    .metric-label {
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #94A3B8;
+        font-weight: 600;
+    }
+    .metric-icon {
+        font-size: 1.05rem;
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(167, 139, 250, 0.18));
+        border: 1px solid rgba(56, 189, 248, 0.25);
+        border-radius: 10px;
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .metric-value {
+        font-size: 1.62rem;
+        font-weight: 800;
+        background: linear-gradient(90deg, #38BDF8 0%, #A78BFA 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        line-height: 1.2;
+    }
+
+    /* Navigation Tabs Styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: rgba(21, 28, 46, 0.75);
+        padding: 6px;
+        border-radius: 14px;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        margin-bottom: 16px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        height: 42px;
+        border-radius: 10px;
+        padding: 0 18px;
+        color: #94A3B8;
+        font-weight: 600;
+        font-size: 0.9rem;
+        background: transparent;
+        transition: all 0.2s ease;
+    }
+    .stTabs [data-baseweb="tab"]:hover {
+        color: #F8FAFC;
+        background: rgba(56, 189, 248, 0.08);
+    }
+    .stTabs [aria-selected="true"] {
+        color: #F8FAFC !important;
+        background: linear-gradient(90deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.22)) !important;
+        border: 1px solid rgba(56, 189, 248, 0.45) !important;
+        box-shadow: 0 4px 14px rgba(56, 189, 248, 0.16);
+    }
+    .stTabs [data-baseweb="tab-highlight"] {
+        display: none;
+    }
+
+    /* Premium Movie Recommendation Cards */
+    .rec-card {
+        background: linear-gradient(165deg, rgba(21, 28, 46, 0.92) 0%, rgba(11, 16, 30, 0.96) 100%);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(167, 139, 250, 0.25);
+        border-radius: 18px;
+        padding: 20px;
+        min-height: 278px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .rec-card:hover {
+        transform: translateY(-4px);
+        border-color: rgba(56, 189, 248, 0.55);
+        box-shadow: 0 16px 38px rgba(56, 189, 248, 0.14);
+    }
+    .rec-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
     }
     .rec-rank {
         display: inline-block;
-        background: linear-gradient(90deg, #0ea5e9, #8b5cf6);
-        color: #ffffff;
-        font-size: 0.72rem;
+        background: linear-gradient(90deg, #38BDF8, #A78BFA);
+        color: #080B16;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 4px 11px;
+        border-radius: 999px;
+    }
+    .rec-match {
+        font-size: 0.78rem;
         font-weight: 700;
+        color: #38BDF8;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.3);
         padding: 3px 10px;
         border-radius: 999px;
-        margin-bottom: 8px;
     }
     .rec-title {
-        font-size: 1.12rem;
+        font-size: 1.15rem;
         font-weight: 700;
-        color: #f8fafc;
-        margin-bottom: 6px;
+        color: #F8FAFC;
+        margin-bottom: 8px;
+        line-height: 1.3;
     }
-    .rec-meta {
+    .rec-ratings {
+        display: flex;
+        gap: 12px;
         font-size: 0.82rem;
-        color: #94a3b8;
+        color: #CBD5E1;
         margin-bottom: 10px;
     }
+    .rec-genres {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    .genre-pill {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #A78BFA;
+        background: rgba(167, 139, 250, 0.12);
+        border: 1px solid rgba(167, 139, 250, 0.25);
+        padding: 2px 9px;
+        border-radius: 999px;
+    }
+    .rec-director {
+        font-size: 0.8rem;
+        color: #94A3B8;
+        margin-bottom: 12px;
+    }
     .rec-why {
-        font-size: 0.83rem;
-        color: #e2e8f0;
+        font-size: 0.82rem;
+        color: #E2E8F0;
         background: rgba(56, 189, 248, 0.08);
-        border-left: 3px solid #38bdf8;
-        padding: 8px 10px;
-        border-radius: 6px;
+        border-left: 3px solid #38BDF8;
+        padding: 9px 11px;
+        border-radius: 8px;
+        line-height: 1.4;
     }
 
     /* Status Badges */
     .badge-cold, .badge-warm, .badge-active {
-        color: white;
+        color: #F8FAFC;
         padding: 4px 12px;
         border-radius: 999px;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 600;
         display: inline-block;
     }
-    .badge-cold { background: linear-gradient(90deg, #0284c7, #38bdf8); }
-    .badge-warm { background: linear-gradient(90deg, #d97706, #f59e0b); }
-    .badge-active { background: linear-gradient(90deg, #059669, #10b981); }
+    .badge-cold { background: linear-gradient(90deg, #0284C7, #38BDF8); }
+    .badge-warm { background: linear-gradient(90deg, #D97706, #F59E0B); }
+    .badge-active { background: linear-gradient(90deg, #059669, #10B981); }
     </style>
     """,
     unsafe_allow_html=True,
@@ -364,7 +508,7 @@ sf = engine["selected_features"]
 ratings_df = engine["user_movie_ratings"]
 
 # Sidebar
-st.sidebar.markdown("## 🧠 CineAI Control Panel")
+st.sidebar.markdown("## 🎬 Hybrid Movie Recommender")
 if engine["is_demo"]:
     st.sidebar.warning("Demo Mode active. Place exported `artifacts/` next to `app.py` for full dataset.")
 else:
@@ -392,17 +536,20 @@ custom_cw = st.sidebar.slider("Content Weight (α)", 0.0, 1.0, 0.50, 0.05) if us
 st.markdown(
     """
     <div class="ai-hero">
-        <div class="ai-hero-badge">AI-Powered Personalization Engine • TF-IDF + Biased SVD</div>
-        <h1 class="ai-hero-title">CineAI Hybrid Movie Recommendation Studio</h1>
+        <div class="ai-hero-top">
+            <div class="ai-hero-badge">✦ TF-IDF • COSINE SIMILARITY • BIASED SVD</div>
+            <div class="ai-live-pill">⚡ AI Recommendation Engine</div>
+        </div>
+        <h1 class="ai-hero-title">Hybrid Movie Recommender</h1>
         <p class="ai-hero-sub">
-            Real-time fusion of Content-Based Metadata Intelligence (Cosine Similarity) and Collaborative Latent Factor Modeling (Matrix Factorization).
+            An AI-Powered Personalized Movie Recommendation System
         </p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# KPI Row
+# KPI Row (exact same calculations, upgraded visual cards)
 user_rating_count = len(ratings_df[ratings_df["userId"] == selected_user])
 cw, colw, profile_state = get_adaptive_weights(user_rating_count)
 if custom_cw is not None:
@@ -410,17 +557,29 @@ if custom_cw is not None:
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Indexed Movies</div><div class="metric-value">{len(sf):,}</div></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-header"><span class="metric-label">Indexed Movies</span><span class="metric-icon">🎬</span></div><div class="metric-value">{len(sf):,}</div></div>',
+        unsafe_allow_html=True,
+    )
 with c2:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">User Profiles</div><div class="metric-value">{len(available_users):,}</div></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-header"><span class="metric-label">User Profiles</span><span class="metric-icon">👥</span></div><div class="metric-value">{len(available_users):,}</div></div>',
+        unsafe_allow_html=True,
+    )
 with c3:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Model Error (RMSE / MAE)</div><div class="metric-value">{engine.get("rmse", 0.7925):.4f} / {engine.get("mae", 0.5953):.4f}</div></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-header"><span class="metric-label">Model Error (RMSE / MAE)</span><span class="metric-icon">📉</span></div><div class="metric-value">{engine.get("rmse", 0.7925):.4f} / {engine.get("mae", 0.5953):.4f}</div></div>',
+        unsafe_allow_html=True,
+    )
 with c4:
-    st.markdown(f'<div class="metric-card"><div class="metric-label">Fusion Weights (CB / CF)</div><div class="metric-value">{cw:.2f} / {colw:.2f}</div></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-header"><span class="metric-label">Fusion Weights (CB / CF)</span><span class="metric-icon">⚖️</span></div><div class="metric-value">{cw:.2f} / {colw:.2f}</div></div>',
+        unsafe_allow_html=True,
+    )
 
 # Tabs
 tab1, tab2, tab3, tab4 = st.tabs(
-    ["✨ AI Recommendations", "🔍 Movie Intelligence", "📊 Model Evaluation", "👤 User DNA"]
+    ["✨ AI Recommendations", "🔍 Movie Intelligence", "📊 Model Evaluation", "🧬 User DNA"]
 )
 
 # ---------------------------------------------------------------------------
@@ -431,7 +590,7 @@ with tab1:
     st.markdown(
         f'### Top {top_n} Personalized Picks for User `{selected_user}` &nbsp; '
         f'<span class="{badge_cls}">{profile_state}</span> &nbsp; '
-        f'<span style="color:#94a3b8;font-size:0.9rem;">Seed: <b>{selected_movie}</b> • Mode: <b>{mode}</b></span>',
+        f'<span style="color:#94A3B8;font-size:0.9rem;">Seed: <b>{selected_movie}</b> • Mode: <b>{mode}</b></span>',
         unsafe_allow_html=True,
     )
 
@@ -443,19 +602,27 @@ with tab1:
         top3 = recs.head(3)
         card_cols = st.columns(len(top3))
         for i, (_, row) in enumerate(top3.iterrows()):
-            genres_str = str(row.get("genres_text", "")).replace(" ", " • ").title() or "General"
+            raw_genres = [g.title() for g in str(row.get("genres_text", "")).split() if g][:3]
+            genre_pills = "".join(f'<span class="genre-pill">{g}</span>' for g in raw_genres) or '<span class="genre-pill">Cinema</span>'
             director_str = str(row.get("director_text", "")).title() or "N/A"
             why_text = build_ai_explanation(row, selected_movie, mode)
             with card_cols[i]:
                 st.markdown(
                     f"""
                     <div class="rec-card">
-                        <div class="rec-rank">#{i + 1} AI Match • {row['Hybrid Score']:.1%}</div>
-                        <div class="rec-title">{row['title']}</div>
-                        <div class="rec-meta">
-                            ⭐ Pred: <b>{row['Predicted Rating']:.2f}★</b> &nbsp;|&nbsp; TMDB: <b>{row.get('vote_average', 'N/A')}</b><br/>
-                            🎭 {genres_str[:48]}<br/>
-                            🎬 Dir: {director_str}
+                        <div>
+                            <div class="rec-top-row">
+                                <span class="rec-rank">#{i + 1} Recommended</span>
+                                <span class="rec-match">{row['Hybrid Score']:.1%} AI Match</span>
+                            </div>
+                            <div class="rec-title">{row['title']}</div>
+                            <div class="rec-ratings">
+                                <span>⭐ Predicted: <b>{row['Predicted Rating']:.2f}★</b></span>
+                                <span>•</span>
+                                <span>🎞️ TMDB: <b>{row.get('vote_average', 'N/A')}</b></span>
+                            </div>
+                            <div class="rec-genres">{genre_pills}</div>
+                            <div class="rec-director">🎬 Director: <b>{director_str}</b></div>
                         </div>
                         <div class="rec-why"><b>Why AI picked this:</b> {why_text}</div>
                     </div>
