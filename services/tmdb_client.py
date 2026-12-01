@@ -204,3 +204,151 @@ class TMDBClient:
 
         self._set_cached(cache_key, details)
         return details
+
+    @staticmethod
+    def _classify_tmdb_category(media_type: str, genre_ids: list[int], orig_lang: str) -> str:
+        if 99 in genre_ids:
+            return "Documentaries"
+        if 16 in genre_ids and orig_lang.upper() == "JA":
+            return "Anime"
+        if media_type == "tv":
+            return "TV Shows"
+        return "Movies"
+
+    def search_multi(self, query: str, include_adult: bool = False, limit: int = 12) -> list[dict[str, Any]]:
+        """Search movies, TV shows, documentaries, and anime via TMDB /search/multi."""
+        cleaned = (query or "").strip()
+        if len(cleaned) < 2:
+            return []
+
+        cache_key = f"multi:{cleaned.lower()}:{include_adult}:{limit}"
+        cached = self._get_cached(cache_key)
+        if cached is not None:
+            return cached
+
+        data = self._request(
+            "/search/multi",
+            params={
+                "query": cleaned,
+                "include_adult": str(include_adult).lower(),
+                "language": "en-US",
+                "page": 1,
+            },
+        )
+        results = []
+        for item in data.get("results", []):
+            mtype = item.get("media_type")
+            if mtype not in ("movie", "tv"):
+                continue
+            date_str = item.get("release_date") or item.get("first_air_date") or ""
+            year = date_str[:4] if len(date_str) >= 4 else "N/A"
+            orig_lang = (item.get("original_language") or "en").upper()
+            genre_ids = [int(g) for g in (item.get("genre_ids") or [])]
+            category = self._classify_tmdb_category(mtype, genre_ids, orig_lang)
+            title = item.get("title") or item.get("name") or item.get("original_title") or item.get("original_name") or "Untitled"
+
+            results.append(
+                {
+                    "id": int(item["id"]),
+                    "tmdbId": int(item["id"]),
+                    "source": "tmdb",
+                    "media_type": mtype,
+                    "category": category,
+                    "title": title,
+                    "original_title": item.get("original_title") or item.get("original_name") or "",
+                    "overview": item.get("overview") or "",
+                    "genre_ids": genre_ids,
+                    "original_language": orig_lang,
+                    "release_date": date_str,
+                    "release_year": year,
+                    "vote_average": round(float(item.get("vote_average") or 0.0), 1),
+                    "popularity": float(item.get("popularity") or 0.0),
+                    "poster_url": self.poster_url(item.get("poster_path"), "w342"),
+                    "backdrop_url": self.poster_url(item.get("backdrop_path"), "w780"),
+                }
+            )
+            if len(results) >= limit:
+                break
+
+        self._set_cached(cache_key, results)
+        return results
+
+    def get_tv_details(self, tv_id: int) -> dict[str, Any]:
+        cache_key = f"tv_details:{int(tv_id)}"
+        cached = self._get_cached(cache_key)
+        if cached is not None:
+            return cached
+
+        data = self._request(
+            f"/tv/{int(tv_id)}",
+            params={"append_to_response": "credits,keywords", "language": "en-US"},
+        )
+        genres = [g.get("name", "") for g in data.get("genres", []) if g.get("name")]
+        credits = data.get("credits") or {}
+        cast = [c.get("name", "") for c in credits.get("cast", [])[:6] if c.get("name")]
+        creators = [c.get("name", "") for c in (data.get("created_by") or []) if c.get("name")]
+        kw_block = data.get("keywords") or {}
+        keywords = [k.get("name", "") for k in kw_block.get("results", []) if k.get("name")]
+        date_str = data.get("first_air_date") or ""
+        year = date_str[:4] if len(date_str) >= 4 else "N/A"
+        orig_lang = (data.get("original_language") or "en").upper()
+        genre_ids = [int(g["id"]) for g in data.get("genres", []) if "id" in g]
+
+        details = {
+            "id": int(data["id"]),
+            "tmdbId": int(data["id"]),
+            "source": "tmdb",
+            "media_type": "tv",
+            "category": self._classify_tmdb_category("tv", genre_ids, orig_lang),
+            "title": data.get("name") or data.get("original_name") or "Untitled Series",
+            "original_title": data.get("original_name") or "",
+            "overview": data.get("overview") or "",
+            "genres": genres,
+            "cast": list(dict.fromkeys(cast)),
+            "directors": list(dict.fromkeys(creators)),
+            "writers": list(dict.fromkeys(creators)),
+            "keywords": list(dict.fromkeys(keywords)),
+            "original_language": orig_lang,
+            "release_date": date_str,
+            "release_year": year,
+            "runtime": (data.get("episode_run_time") or [None])[0],
+            "vote_average": round(float(data.get("vote_average") or 0.0), 1),
+            "popularity": float(data.get("popularity") or 0.0),
+            "poster_url": self.poster_url(data.get("poster_path"), "w500"),
+            "backdrop_url": self.poster_url(data.get("backdrop_path"), "w1280"),
+        }
+        self._set_cached(cache_key, details)
+        return details
+
+    def get_tv_candidates(self, tv_id: int, limit: int = 20) -> list[dict[str, Any]]:
+        cache_key = f"tv_cands:{int(tv_id)}:{limit}"
+        cached = self._get_cached(cache_key)
+        if cached is not None:
+            return cached
+
+        data = self._request(f"/tv/{int(tv_id)}/recommendations", params={"language": "en-US", "page": 1})
+        out = []
+        for item in data.get("results", [])[:limit]:
+            date_str = item.get("first_air_date") or ""
+            year = date_str[:4] if len(date_str) >= 4 else "N/A"
+            orig_lang = (item.get("original_language") or "en").upper()
+            genre_ids = [int(g) for g in (item.get("genre_ids") or [])]
+            out.append(
+                {
+                    "id": int(item["id"]),
+                    "source": "tmdb",
+                    "media_type": "tv",
+                    "category": self._classify_tmdb_category("tv", genre_ids, orig_lang),
+                    "title": item.get("name") or item.get("original_name") or "Untitled",
+                    "overview": item.get("overview") or "",
+                    "genres": [],
+                    "directors": [],
+                    "keywords": [],
+                    "original_language": orig_lang,
+                    "release_year": year,
+                    "vote_average": round(float(item.get("vote_average") or 0.0), 1),
+                    "poster_url": self.poster_url(item.get("poster_path"), "w342"),
+                }
+            )
+        self._set_cached(cache_key, out)
+        return out

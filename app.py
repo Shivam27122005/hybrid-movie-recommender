@@ -16,7 +16,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from ml.media_recommender import AnimeTVRecommender
 from ml.recommender import HybridRecommenderEngine, get_adaptive_weights
+from services.jikan_client import JikanClient
+from services.smart_search import SmartSearchEngine
 from services.tmdb_client import TMDBClient, TMDBConfigError, TMDBRequestError
 
 # ---------------------------------------------------------------------------
@@ -364,8 +367,26 @@ def get_tmdb_client() -> TMDBClient:
     return TMDBClient()
 
 
+@st.cache_resource
+def get_jikan_client() -> JikanClient:
+    return JikanClient()
+
+
+@st.cache_resource
+def get_smart_search() -> SmartSearchEngine:
+    return SmartSearchEngine(get_engine().selected_features, get_tmdb_client(), get_jikan_client())
+
+
+@st.cache_resource
+def get_media_recommender() -> AnimeTVRecommender:
+    return AnimeTVRecommender()
+
+
 engine = get_engine()
 tmdb = get_tmdb_client()
+jikan = get_jikan_client()
+smart_search = get_smart_search()
+media_rec = get_media_recommender()
 sf = engine.selected_features
 ratings_df = engine.user_movie_ratings
 
@@ -485,88 +506,159 @@ tab_discover, tab1, tab2, tab3, tab4 = st.tabs(
 )
 
 # ---------------------------------------------------------------------------
-# TAB 0: Dynamic Global Search & Unseen Movie Discovery
+# TAB 0: Smart Typo-Tolerant Global Entertainment Search & Discovery
 # ---------------------------------------------------------------------------
 with tab_discover:
-    st.subheader("Discover Your Next Movie")
-    search_col, btn_col = st.columns([5, 1])
+    st.subheader("Discover Your Next Favourite")
+
+    if "discover_query" not in st.session_state:
+        st.session_state["discover_query"] = ""
+
+    search_col, clear_col = st.columns([6, 1])
     with search_col:
         search_query = st.text_input(
-            "Search any movie",
-            placeholder="Search any movie... e.g. Dhurandhar, Inception, Interstellar",
+            "Discover Your Next Favourite",
+            key="discover_query",
+            placeholder="Search movies, anime, series... e.g. Dhurndar, Naruto, Incepton",
             label_visibility="collapsed",
         )
-    with btn_col:
-        search_clicked = st.button("🔍 Search", width="stretch")
+    with clear_col:
+        if st.button("✕ Clear", width="stretch"):
+            st.session_state["discover_query"] = ""
+            st.session_state.pop("selected_dynamic_item", None)
+            st.session_state.pop("run_dynamic_recs_key", None)
+            st.rerun()
 
-    if search_query.strip():
-        if tmdb.is_configured():
-            try:
-                search_results = tmdb.search_movies(search_query.strip(), limit=8)
-            except (TMDBConfigError, TMDBRequestError) as exc:
-                st.error(f"TMDB Search Error: {exc}")
-                search_results = []
-        else:
-            st.warning(
-                "TMDB API key is not configured (`TMDB_API_KEY`). Searching local catalog only — add `TMDB_API_KEY` to `.env` or Streamlit Secrets to search newly released movies like *Dhurandhar*."
-            )
-            local_matches = sf[sf["title"].str.lower().str.contains(search_query.strip().lower(), na=False)].head(8)
-            search_results = [
-                {
-                    "tmdbId": int(r["tmdbId"]),
-                    "title": r["title"],
-                    "release_year": str(int(r["release_year"])) if "release_year" in r and pd.notna(r["release_year"]) else "N/A",
-                    "original_language": "EN",
-                    "vote_average": float(r.get("vote_average", 0.0)),
-                    "poster_url": None,
-                }
-                for _, r in local_matches.iterrows()
+    # Category & Quick Attribute Filters
+    fc1, fc2, fc3, fc4 = st.columns([2, 1, 1, 1])
+    with fc1:
+        cat_filter = st.selectbox(
+            "Category",
+            ["All", "Movies", "Anime", "TV Shows", "Documentaries"],
+            index=0,
+        )
+    with fc2:
+        lang_filter = st.selectbox("Language", ["All", "EN", "HI", "JA", "KO", "TA", "TE", "PA"], index=0)
+    with fc3:
+        min_year_filter = st.number_input("Min Release Year", min_value=1900, max_value=2030, value=1900, step=1)
+    with fc4:
+        min_rating_search = st.slider("Min Rating", 0.0, 9.5, 0.0, 0.5)
+
+    trimmed_q = search_query.strip()
+    if not trimmed_q:
+        st.info(
+            "Start typing a title above — typo-tolerant search supports **Movies, Anime, TV Shows, Web Series & Documentaries** "
+            "(try `Dhurndar`, `Incepton`, `Intersteller`, `Narutoo`, `Demon slayer`, `Breaking Bad`, or `Avtar`)."
+        )
+    elif len(trimmed_q) < 2:
+        st.caption("Type at least 2 characters for live autocomplete suggestions...")
+    else:
+        with st.spinner("Searching across Movies, Anime & TV catalogs with fuzzy AI matching..."):
+            search_payload = smart_search.search(trimmed_q, category=cat_filter, limit=16)
+
+        for err in search_payload.get("errors", []):
+            st.warning(f"Partial source notice: {err}")
+
+        # "Did you mean?" clickable banner (never silently overrides user input)
+        dym = search_payload.get("did_you_mean")
+        if dym:
+            dym_col1, dym_col2 = st.columns([4, 1])
+            with dym_col1:
+                st.markdown(f"**Did you mean:** *{dym}* ?")
+            with dym_col2:
+                if st.button(f"Use '{dym}'", key="use_dym_btn", width="stretch"):
+                    st.session_state["discover_query"] = dym
+                    st.rerun()
+
+        # Apply Language, Year, and Rating filters to search results
+        results = search_payload.get("results", [])
+        if lang_filter != "All":
+            results = [r for r in results if str(r.get("original_language", "")).upper() == lang_filter]
+        if min_year_filter > 1900:
+            results = [
+                r for r in results
+                if str(r.get("release_year", "")).isdigit() and int(r["release_year"]) >= min_year_filter
             ]
+        if min_rating_search > 0.0:
+            results = [r for r in results if float(r.get("vote_average") or 0.0) >= min_rating_search]
 
-        if not search_results:
-            st.info(f"No movies found matching '{search_query}'. Try another title or check spelling.")
+        if not results:
+            st.warning(
+                f"No results found for **'{trimmed_q}'** under current filters. "
+                "Try checking spelling, switching Category to **All**, or lowering the rating/year filter."
+            )
         else:
-            st.markdown("#### Live Search Results")
+            # Live Autocomplete Suggestion Selector (supports keyboard arrow keys & Enter)
+            suggestion_labels = [
+                f"[{r['category']}] {r['title']} ({r.get('release_year', 'N/A')}) • {r.get('original_language', 'N/A')} • ★ {r.get('vote_average', 0.0)}"
+                for r in results
+            ]
+            chosen_idx = st.selectbox(
+                "Live Suggestions (click or use keyboard arrows + Enter)",
+                range(len(results)),
+                format_func=lambda idx: suggestion_labels[idx],
+                key="live_autocomplete_select",
+            )
+            if st.button("Open Selected Title", type="secondary"):
+                st.session_state["selected_dynamic_item"] = results[chosen_idx]
+
+            st.markdown("#### Matching Results")
             res_cols = st.columns(4)
-            for idx, item in enumerate(search_results):
-                in_ds = engine.is_in_trained_dataset(item["tmdbId"])
-                ds_label = "✅ In Dataset" if in_ds else "🆕 Unseen Release"
+            for idx, item in enumerate(results[:8]):
+                cat = item.get("category", "Movies")
                 with res_cols[idx % 4]:
                     if item.get("poster_url"):
                         st.image(item["poster_url"], width="stretch")
-                    st.markdown(f"**{item['title']}** ({item['release_year']})")
-                    st.caption(f"Lang: {item['original_language']} • ⭐ {item['vote_average']} • {ds_label}")
-                    if st.button("Select Movie", key=f"sel_{item['tmdbId']}", width="stretch"):
-                        st.session_state["selected_dynamic_id"] = item["tmdbId"]
+                    st.markdown(f"**{item['title']}** ({item.get('release_year', 'N/A')})")
+                    st.caption(f"`{cat}` • {item.get('original_language', 'N/A')} • ⭐ {item.get('vote_average', 0.0)}")
+                    if st.button("Select", key=f"sel_{cat}_{item['source']}_{item['id']}", width="stretch"):
+                        st.session_state["selected_dynamic_item"] = item
 
-    selected_dyn_id = st.session_state.get("selected_dynamic_id")
-    if selected_dyn_id is not None:
+    selected_item = st.session_state.get("selected_dynamic_item")
+    if selected_item is not None:
         st.divider()
-        try:
-            if tmdb.is_configured():
-                details = tmdb.get_movie_details(selected_dyn_id)
-            else:
-                row_m = sf[sf["tmdbId"] == selected_dyn_id].iloc[0]
-                details = {
-                    "tmdbId": int(row_m["tmdbId"]),
-                    "title": row_m["title"],
-                    "overview": row_m.get("overview", ""),
-                    "genres": str(row_m.get("genres_text", "")).split(),
-                    "cast": str(row_m.get("cast_text", "")).split(),
-                    "directors": str(row_m.get("director_text", "")).split(),
-                    "writers": [],
-                    "keywords": [],
-                    "original_language": "EN",
-                    "release_date": "",
-                    "release_year": "N/A",
-                    "runtime": None,
-                    "vote_average": float(row_m.get("vote_average", 0.0)),
-                    "popularity": float(row_m.get("popularity", 0.0)),
-                    "poster_url": None,
-                }
-        except Exception as exc:
-            st.error(f"Could not load movie details: {exc}")
-            details = None
+        item_source = selected_item.get("source", "local")
+        item_mtype = selected_item.get("media_type", "movie")
+        item_id = int(selected_item["id"])
+        details = None
+
+        with st.spinner("Fetching complete metadata..."):
+            try:
+                if item_source == "jikan":
+                    details = jikan.get_anime_details(item_id)
+                elif item_source == "tmdb" and tmdb.is_configured():
+                    if item_mtype == "tv":
+                        details = tmdb.get_tv_details(item_id)
+                    else:
+                        details = tmdb.get_movie_details(item_id)
+                        details["category"] = selected_item.get("category", "Movies")
+                        details["media_type"] = "movie"
+                        details["source"] = "tmdb"
+                        details["id"] = details["tmdbId"]
+                else:
+                    row_m = sf[sf["tmdbId"] == item_id].iloc[0]
+                    details = {
+                        "id": int(row_m["tmdbId"]),
+                        "tmdbId": int(row_m["tmdbId"]),
+                        "source": "local",
+                        "media_type": "movie",
+                        "category": "Movies",
+                        "title": row_m["title"],
+                        "overview": row_m.get("overview", ""),
+                        "genres": str(row_m.get("genres_text", "")).split(),
+                        "cast": str(row_m.get("cast_text", "")).split(),
+                        "directors": str(row_m.get("director_text", "")).split(),
+                        "keywords": [],
+                        "original_language": "EN",
+                        "release_date": "",
+                        "release_year": "N/A",
+                        "runtime": None,
+                        "vote_average": float(row_m.get("vote_average", 0.0)),
+                        "popularity": float(row_m.get("popularity", 0.0)),
+                        "poster_url": None,
+                    }
+            except Exception as exc:
+                st.error(f"Could not load complete details: {exc}")
 
         if details:
             d_col1, d_col2 = st.columns([1, 3])
@@ -576,78 +668,62 @@ with tab_discover:
                 else:
                     st.info("No poster available")
             with d_col2:
-                in_ds = engine.is_in_trained_dataset(details["tmdbId"])
-                path_badge = (
-                    '<span class="badge-active">Trained Dataset • Hybrid Model Ready</span>'
-                    if in_ds
-                    else '<span class="badge-fallback">Unseen Movie • Dynamic Content-Based Fallback</span>'
-                )
+                cat_label = details.get("category", "Movies")
+                is_movie = details.get("media_type", "movie") == "movie"
+                in_ds = is_movie and engine.is_in_trained_dataset(details["id"])
+                if in_ds:
+                    path_badge = '<span class="badge-active">Trained Dataset • Hybrid Model Ready</span>'
+                elif is_movie:
+                    path_badge = '<span class="badge-fallback">Unseen Movie • Dynamic Content Fallback</span>'
+                else:
+                    path_badge = f'<span class="badge-fallback">{cat_label} • Isolated Content Pipeline</span>'
+
                 st.markdown(f"### {details['title']} ({details.get('release_year', 'N/A')}) &nbsp; {path_badge}", unsafe_allow_html=True)
                 st.write(details.get("overview") or "No overview available.")
                 st.write(
+                    f"**Type:** {cat_label} &nbsp;|&nbsp; "
                     f"**Genres:** {', '.join(details.get('genres', [])) or 'N/A'} &nbsp;|&nbsp; "
                     f"**Language:** {details.get('original_language', 'N/A')} &nbsp;|&nbsp; "
-                    f"**Runtime:** {details.get('runtime') or 'N/A'} min &nbsp;|&nbsp; "
-                    f"**TMDB Rating:** ⭐ {details.get('vote_average', 0.0)}"
+                    f"**Rating:** ⭐ {details.get('vote_average', 0.0)}"
                 )
                 st.write(
-                    f"**Director:** {', '.join(details.get('directors', [])) or 'N/A'} &nbsp;|&nbsp; "
+                    f"**Director / Studio:** {', '.join(details.get('directors', [])) or 'N/A'} &nbsp;|&nbsp; "
                     f"**Cast:** {', '.join(details.get('cast', [])[:5]) or 'N/A'}"
                 )
-                if st.button("✨ Find Similar Movies", type="primary"):
-                    st.session_state["run_dynamic_recs_for"] = details["tmdbId"]
+                rec_key = f"{details.get('source')}_{details.get('media_type')}_{details['id']}"
+                if st.button("✨ Find Similar Recommendations", type="primary"):
+                    st.session_state["run_dynamic_recs_key"] = rec_key
 
-            if st.session_state.get("run_dynamic_recs_for") == details["tmdbId"]:
-                dyn_recs, dyn_meta = engine.recommend_dynamic(
-                    movie_details=details,
-                    user_id=selected_user,
-                    mode=mode,
-                    top_n=20,
-                    exclude_watched=exclude_watched,
-                    custom_cw=custom_cw,
-                )
-                st.markdown(f"#### Top Recommendations — `{dyn_meta['path']}`")
-                if dyn_meta["is_unseen_fallback"]:
-                    st.info(
-                        "This movie is not in the original training dataset. Using **Dynamic Content-Based Fallback** (TF-IDF `.transform()` + Cosine Similarity) — no fabricated collaborative scores are generated."
+            if st.session_state.get("run_dynamic_recs_key") == f"{details.get('source')}_{details.get('media_type')}_{details['id']}":
+                if details.get("media_type") == "movie":
+                    dyn_recs, dyn_meta = engine.recommend_dynamic(
+                        movie_details=details,
+                        user_id=selected_user,
+                        mode=mode,
+                        top_n=20,
+                        exclude_watched=exclude_watched,
+                        custom_cw=custom_cw,
                     )
-
-                # Filters & Sorting
-                f1, f2, f3 = st.columns(3)
-                with f1:
-                    all_genres = sorted({g.title() for gs in dyn_recs["genres_text"].dropna() for g in str(gs).split() if g})
-                    genre_filter = st.multiselect("Filter by Genre", all_genres)
-                with f2:
-                    min_rating = st.slider("Minimum TMDB Rating", 0.0, 9.0, 0.0, 0.5)
-                with f3:
-                    sort_by = st.selectbox("Sort Results By", ["Highest AI Match", "Highest Rating", "Newest Releases"])
-
-                filtered = dyn_recs.copy()
-                if genre_filter:
-                    req = {g.lower() for g in genre_filter}
-                    filtered = filtered[
-                        filtered["genres_text"].fillna("").apply(lambda s: bool(req.intersection(set(s.lower().split()))))
-                    ]
-                if "vote_average" in filtered.columns:
-                    filtered = filtered[filtered["vote_average"].fillna(0) >= min_rating]
-
-                if sort_by == "Highest Rating" and "vote_average" in filtered.columns:
-                    filtered = filtered.sort_values("vote_average", ascending=False)
-                elif sort_by == "Newest Releases" and "release_year" in filtered.columns:
-                    filtered = filtered.sort_values("release_year", ascending=False)
                 else:
-                    filtered = filtered.sort_values("Hybrid Score", ascending=False)
+                    # Separate isolated Anime / TV Content-Based Pipeline
+                    with st.spinner(f"Running dedicated {details.get('category')} TF-IDF pipeline..."):
+                        cands = (
+                            jikan.get_anime_candidates(details["id"], limit=20)
+                            if details.get("source") == "jikan"
+                            else (tmdb.get_tv_candidates(details["id"], limit=20) if tmdb.is_configured() else [])
+                        )
+                        dyn_recs, dyn_meta = media_rec.recommend(details, cands, top_n=15)
 
-                filtered = filtered.head(10).reset_index(drop=True)
-                filtered.index = filtered.index + 1
-
-                if filtered.empty:
-                    st.warning("No recommendations match your active filters.")
+                st.markdown(f"#### Top Recommendations — `{dyn_meta['path']}`")
+                if dyn_recs.empty:
+                    st.warning("No similar titles could be retrieved for this item right now.")
                 else:
-                    render_top3_cards(filtered, dyn_meta["is_unseen_fallback"])
+                    if dyn_meta["is_unseen_fallback"]:
+                        st.info("Using Content-Based Similarity only — no fabricated collaborative SVD scores are generated.")
+                    render_top3_cards(dyn_recs, dyn_meta["is_unseen_fallback"])
                     st.markdown("<br/>", unsafe_allow_html=True)
-                    cols = [c for c in ["title", "genres_text", "director_text", "vote_average", "Content Score", "Predicted Rating", "Hybrid Score", "Explanation"] if c in filtered.columns]
-                    st.dataframe(filtered[cols], width="stretch")
+                    cols = [c for c in ["title", "genres_text", "director_text", "vote_average", "Content Score", "Predicted Rating", "Hybrid Score", "Explanation"] if c in dyn_recs.columns]
+                    st.dataframe(dyn_recs[cols], width="stretch")
 
 # ---------------------------------------------------------------------------
 # TAB 1: Catalog Hybrid Recommendations (Preserved)

@@ -21,12 +21,16 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from ml.recommender import HybridRecommenderEngine
+from services.jikan_client import JikanClient
+from services.smart_search import SmartSearchEngine
 from services.tmdb_client import TMDBClient, TMDBConfigError, TMDBRequestError
 
 ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
 
 _engine: HybridRecommenderEngine | None = None
 _tmdb: TMDBClient | None = None
+_jikan: JikanClient | None = None
+_smart_search: SmartSearchEngine | None = None
 
 
 def get_engine() -> HybridRecommenderEngine:
@@ -41,6 +45,20 @@ def get_tmdb() -> TMDBClient:
     if _tmdb is None:
         _tmdb = TMDBClient()
     return _tmdb
+
+
+def get_jikan() -> JikanClient:
+    global _jikan
+    if _jikan is None:
+        _jikan = JikanClient()
+    return _jikan
+
+
+def get_smart_search() -> SmartSearchEngine:
+    global _smart_search
+    if _smart_search is None:
+        _smart_search = SmartSearchEngine(get_engine().selected_features, get_tmdb(), get_jikan())
+    return _smart_search
 
 
 def _df_to_records(df: Any) -> list[dict[str, Any]]:
@@ -59,41 +77,22 @@ def _df_to_records(df: Any) -> list[dict[str, Any]]:
 
 async def search_movies(request: Request) -> JSONResponse:
     query = request.query_params.get("query", "").strip()
+    category = request.query_params.get("category", "All")
     if not query:
         return JSONResponse({"error": "Missing required query parameter 'query'."}, status_code=400)
 
-    tmdb = get_tmdb()
-    engine = get_engine()
-
-    # Search TMDB dynamically if configured; also allow local catalog lookup
-    try:
-        results = tmdb.search_movies(query) if tmdb.is_configured() else []
-    except TMDBConfigError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=503)
-    except TMDBRequestError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=502)
-
-    if not results:
-        matches = engine.selected_features[
-            engine.selected_features["title"].str.lower().str.contains(query.lower(), na=False)
-        ].head(10)
-        results = [
-            {
-                "tmdbId": int(r["tmdbId"]),
-                "title": r["title"],
-                "release_year": str(int(r["release_year"])) if "release_year" in r and r["release_year"] == r["release_year"] else "N/A",
-                "vote_average": float(r.get("vote_average", 0.0)),
-                "original_language": "EN",
-                "poster_url": None,
-                "in_trained_dataset": engine.is_in_trained_dataset(int(r["tmdbId"])),
-            }
-            for _, r in matches.iterrows()
-        ]
-    else:
-        for item in results:
-            item["in_trained_dataset"] = engine.is_in_trained_dataset(item["tmdbId"])
-
-    return JSONResponse({"query": query, "count": len(results), "results": results})
+    smart = get_smart_search()
+    payload = smart.search(query=query, category=category, limit=12)
+    return JSONResponse(
+        {
+            "query": query,
+            "category": category,
+            "did_you_mean": payload["did_you_mean"],
+            "count": len(payload["results"]),
+            "results": payload["results"],
+            "errors": payload["errors"],
+        }
+    )
 
 
 async def movie_details(request: Request) -> JSONResponse:
