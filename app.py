@@ -514,6 +514,14 @@ with tab_discover:
     if "discover_query" not in st.session_state:
         st.session_state["discover_query"] = ""
 
+    def _clear_discover():
+        st.session_state["discover_query"] = ""
+        st.session_state.pop("selected_dynamic_item", None)
+        st.session_state.pop("run_dynamic_recs_key", None)
+
+    def _apply_dym(corrected_title: str):
+        st.session_state["discover_query"] = corrected_title
+
     search_col, clear_col = st.columns([6, 1])
     with search_col:
         search_query = st.text_input(
@@ -523,11 +531,7 @@ with tab_discover:
             label_visibility="collapsed",
         )
     with clear_col:
-        if st.button("✕ Clear", width="stretch"):
-            st.session_state["discover_query"] = ""
-            st.session_state.pop("selected_dynamic_item", None)
-            st.session_state.pop("run_dynamic_recs_key", None)
-            st.rerun()
+        st.button("✕ Clear", width="stretch", on_click=_clear_discover)
 
     # Category & Quick Attribute Filters
     fc1, fc2, fc3, fc4 = st.columns([2, 1, 1, 1])
@@ -566,9 +570,7 @@ with tab_discover:
             with dym_col1:
                 st.markdown(f"**Did you mean:** *{dym}* ?")
             with dym_col2:
-                if st.button(f"Use '{dym}'", key="use_dym_btn", width="stretch"):
-                    st.session_state["discover_query"] = dym
-                    st.rerun()
+                st.button(f"Use '{dym}'", key="use_dym_btn", width="stretch", on_click=_apply_dym, args=(dym,))
 
         # Apply Language, Year, and Rating filters to search results
         results = search_payload.get("results", [])
