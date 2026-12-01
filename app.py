@@ -655,7 +655,7 @@ with tab1:
             director_str = str(row.get("director_text", "")).title() or "N/A"
             why_text = build_ai_explanation(row, selected_movie, mode)
             yt_url = f"https://www.youtube.com/results?search_query={quote_plus(str(row['title']) + ' movie')}"
-            tmdb_url = f"https://www.themoviedb.org/movie/{int(row['tmdbId'])}"
+            details_url = f"https://www.imdb.com/find/?q={quote_plus(str(row['title']))}&s=tt&ttype=ft"
             with card_cols[i]:
                 st.markdown(
                     f"""
@@ -678,7 +678,7 @@ with tab1:
                             <div class="rec-why"><b>Why AI picked this:</b> {why_text}</div>
                             <div class="rec-actions">
                                 <a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ Watch Now</a>
-                                <a class="rec-btn rec-btn-tmdb" href="{tmdb_url}" target="_blank" rel="noopener noreferrer">✦ Movie Details</a>
+                                <a class="rec-btn rec-btn-tmdb" href="{details_url}" target="_blank" rel="noopener noreferrer">✦ Movie Details</a>
                             </div>
                         </div>
                     </div>
