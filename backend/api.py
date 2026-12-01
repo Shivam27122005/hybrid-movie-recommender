@@ -12,6 +12,8 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from ml.media_recommender import AnimeTVRecommender
 from ml.recommender import HybridRecommenderEngine, get_adaptive_weights
@@ -301,3 +303,20 @@ def user_dna(user_id: int) -> dict[str, Any]:
         "rating_distribution": rating_dist,
         "history": _df_to_records(u_hist.head(30)),
     }
+
+
+# Serve built React frontend when frontend/dist exists (single-service deployment)
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if FRONTEND_DIST.exists():
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        candidate = FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_DIST / "index.html")
