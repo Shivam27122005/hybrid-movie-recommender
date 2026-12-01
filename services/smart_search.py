@@ -67,6 +67,7 @@ class SmartSearchEngine:
                 "title": str(row["title"]),
                 "overview": str(row.get("overview", "")),
                 "genres": str(row.get("genres_text", "")).split(),
+                "directors": str(row.get("director_text", "")).split(),
                 "genre_ids": [],
                 "original_language": "EN",
                 "release_date": "",

@@ -606,27 +606,40 @@ with tab_discover:
             for idx, item in enumerate(results[:6]):
                 cat = item.get("category", "Movies")
                 match_pct = f"{min(99.9, float(item.get('fuzzy_similarity', 75.0))):.1f}%"
-                overview_snip = (item.get("overview") or "Select to view full metadata and AI recommendations.")[:110]
+                overview_snip = (item.get("overview") or "Select to view full metadata and AI recommendations.")[:105]
                 year_val = item.get("release_year", "N/A")
                 year_html = f"<span>•</span><span>📅 <b>{year_val}</b></span>" if year_val and year_val != "N/A" else ""
+                raw_genres = [str(g).title() for g in (item.get("genres") or []) if g][:3]
+                genre_pills = "".join(f'<span class="genre-pill">{g}</span>' for g in raw_genres) or f'<span class="genre-pill">{cat}</span>'
+                director_str = ", ".join(str(d).title() for d in (item.get("directors") or [])) or "N/A"
+                yt_url = f"https://www.youtube.com/results?search_query={quote_plus(str(item['title']) + ' movie')}"
+                details_url = f"https://www.imdb.com/find/?q={quote_plus(str(item['title']))}&s=tt&ttype=ft"
                 with res_cols[idx % 3]:
                     st.markdown(
                         f"""
-                        <div class="rec-card" style="height:260px;margin-bottom:12px;">
+                        <div class="rec-card" style="height:345px;margin-bottom:10px;">
                             <div>
                                 <div class="rec-top-row">
-                                    <span class="rec-rank">{cat}</span>
+                                    <span class="rec-rank">#{idx + 1} {cat}</span>
                                     <span class="rec-match">{match_pct} Match</span>
                                 </div>
-                                <div class="rec-title">{item['title']}</div>
+                                <div class="rec-title"><a href="{yt_url}" target="_blank" rel="noopener noreferrer">{item['title']} ↗</a></div>
                                 <div class="rec-ratings">
                                     <span>⭐ TMDB: <b>{item.get('vote_average', 0.0)}</b></span>
                                     <span>•</span>
                                     <span>🌐 <b>{item.get('original_language', 'N/A')}</b></span>
                                     {year_html}
                                 </div>
+                                <div class="rec-genres">{genre_pills}</div>
+                                <div class="rec-director">🎬 Director: <b>{director_str}</b></div>
                             </div>
-                            <div class="rec-why">{overview_snip}...</div>
+                            <div>
+                                <div class="rec-why">{overview_snip}...</div>
+                                <div class="rec-actions">
+                                    <a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ Watch Now</a>
+                                    <a class="rec-btn rec-btn-tmdb" href="{details_url}" target="_blank" rel="noopener noreferrer">✦ Movie Details</a>
+                                </div>
+                            </div>
                         </div>
                         """,
                         unsafe_allow_html=True,
