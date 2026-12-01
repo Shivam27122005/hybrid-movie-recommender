@@ -672,8 +672,8 @@ with tab1:
                         <div>
                             <div class="rec-why"><b>Why AI picked this:</b> {why_text}</div>
                             <div class="rec-actions">
-                                <a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
-                                <a class="rec-btn rec-btn-tmdb" href="{tmdb_url}" target="_blank" rel="noopener noreferrer">🎞️ TMDB Info</a>
+                                <a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ Watch Now</a>
+                                <a class="rec-btn rec-btn-tmdb" href="{tmdb_url}" target="_blank" rel="noopener noreferrer">✦ Movie Details</a>
                             </div>
                         </div>
                     </div>
