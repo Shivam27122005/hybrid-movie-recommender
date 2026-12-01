@@ -173,20 +173,18 @@ export function SmartSearchTab({ userId, mode, customCw }: Props) {
                 <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-sky-400" />
               )}
             </div>
-            {query && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setQuery("");
-                  setResults([]);
-                  setDidYouMean(null);
-                  setSelectedDetails(null);
-                  setRecs([]);
-                }}
-              >
-                <X className="h-4 w-4" /> Clear
-              </Button>
-            )}
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (filteredResults.length > 0) {
+                  handleSelectItem(filteredResults[0]);
+                } else if (didYouMean) {
+                  setQuery(didYouMean);
+                }
+              }}
+            >
+              <Search className="h-4 w-4" /> Search
+            </Button>
           </div>
 
           {/* Live Autocomplete Dropdown */}

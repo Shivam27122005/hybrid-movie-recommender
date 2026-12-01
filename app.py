@@ -512,15 +512,10 @@ with tab_discover:
     if "discover_query" not in st.session_state:
         st.session_state["discover_query"] = ""
 
-    def _clear_discover():
-        st.session_state["discover_query"] = ""
-        st.session_state.pop("selected_dynamic_item", None)
-        st.session_state.pop("run_dynamic_recs_key", None)
-
     def _apply_dym(corrected_title: str):
         st.session_state["discover_query"] = corrected_title
 
-    search_col, clear_col = st.columns([6, 1])
+    search_col, btn_col = st.columns([6, 1])
     with search_col:
         search_query = st.text_input(
             "Discover Your Next Favourite",
@@ -528,8 +523,8 @@ with tab_discover:
             placeholder="Search movies, anime, series... e.g. Dhurndar, Naruto, Incepton",
             label_visibility="collapsed",
         )
-    with clear_col:
-        st.button("✕ Clear", width="stretch", on_click=_clear_discover)
+    with btn_col:
+        st.button("🔍 Search", width="stretch")
 
     # Category & Quick Attribute Filters
     fc1, fc2, fc3, fc4 = st.columns([2, 1, 1, 1])
