@@ -267,9 +267,9 @@ export function SmartSearchTab({ userId, mode, customCw }: Props) {
           </div>
         )}
 
-        {errors.length > 0 && (
+        {errors.length > 0 && filteredResults.length === 0 && (
           <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-            {errors.join(" • ")}
+            External catalog temporarily unreachable; try again or check your TMDB API key.
           </div>
         )}
 
@@ -286,6 +286,37 @@ export function SmartSearchTab({ userId, mode, customCw }: Props) {
           </div>
         )}
       </Card>
+
+      {/* Glassmorphic Matching Result Cards */}
+      {filteredResults.length > 0 && !selectedDetails && (
+        <div className="grid gap-4 md:grid-cols-3">
+          {filteredResults.slice(0, 6).map((item) => (
+            <Card
+              key={`grid-${item.category}-${item.source}-${item.id}`}
+              className="flex h-[250px] flex-col justify-between border-violet-400/25 p-5 hover:-translate-y-1 hover:border-sky-400/55"
+            >
+              <div>
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <Badge variant={item.category === "Anime" ? "violet" : "default"}>{item.category}</Badge>
+                  <span className="rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-0.5 text-xs font-bold text-sky-300">
+                    {(item.fuzzy_similarity ?? 80).toFixed(1)}% Match
+                  </span>
+                </div>
+                <div className="line-clamp-2 text-base font-bold text-slate-50">{item.title}</div>
+                <div className="mt-1.5 text-xs text-slate-300">
+                  ⭐ <strong>{item.vote_average}</strong> • {item.original_language} • {item.release_year}
+                </div>
+                <p className="mt-2 line-clamp-2 text-xs text-slate-400">
+                  {item.overview || "Select to view full metadata and AI recommendations."}
+                </p>
+              </div>
+              <Button size="sm" onClick={() => handleSelectItem(item)}>
+                <Sparkles className="h-3.5 w-3.5" /> Select & Recommend
+              </Button>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* Selected Movie / Anime Details Panel */}
       {detailsLoading && (

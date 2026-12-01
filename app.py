@@ -560,8 +560,8 @@ with tab_discover:
         with st.spinner("Searching across Movies, Anime & TV catalogs with fuzzy AI matching..."):
             search_payload = smart_search.search(trimmed_q, category=cat_filter, limit=16)
 
-        for err in search_payload.get("errors", []):
-            st.warning(f"Partial source notice: {err}")
+        if search_payload.get("errors") and not search_payload.get("results"):
+            st.caption("Some external catalogs were temporarily unreachable; showing available matches.")
 
         # "Did you mean?" clickable banner (never silently overrides user input)
         dym = search_payload.get("did_you_mean")
@@ -605,15 +605,35 @@ with tab_discover:
                 st.session_state["selected_dynamic_item"] = results[chosen_idx]
 
             st.markdown("#### Matching Results")
-            res_cols = st.columns(4)
-            for idx, item in enumerate(results[:8]):
+            res_cols = st.columns(3)
+            for idx, item in enumerate(results[:6]):
                 cat = item.get("category", "Movies")
-                with res_cols[idx % 4]:
-                    if item.get("poster_url"):
-                        st.image(item["poster_url"], width="stretch")
-                    st.markdown(f"**{item['title']}** ({item.get('release_year', 'N/A')})")
-                    st.caption(f"`{cat}` • {item.get('original_language', 'N/A')} • ⭐ {item.get('vote_average', 0.0)}")
-                    if st.button("Select", key=f"sel_{cat}_{item['source']}_{item['id']}", width="stretch"):
+                match_pct = f"{min(99.9, float(item.get('fuzzy_similarity', 75.0))):.1f}%"
+                overview_snip = (item.get("overview") or "Select to view full metadata and AI recommendations.")[:110]
+                with res_cols[idx % 3]:
+                    st.markdown(
+                        f"""
+                        <div class="rec-card" style="height:260px;margin-bottom:12px;">
+                            <div>
+                                <div class="rec-top-row">
+                                    <span class="rec-rank">{cat}</span>
+                                    <span class="rec-match">{match_pct} Match</span>
+                                </div>
+                                <div class="rec-title">{item['title']}</div>
+                                <div class="rec-ratings">
+                                    <span>⭐ TMDB: <b>{item.get('vote_average', 0.0)}</b></span>
+                                    <span>•</span>
+                                    <span>🌐 <b>{item.get('original_language', 'N/A')}</b></span>
+                                    <span>•</span>
+                                    <span>📅 <b>{item.get('release_year', 'N/A')}</b></span>
+                                </div>
+                            </div>
+                            <div class="rec-why">{overview_snip}...</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("✨ Select & Recommend", key=f"sel_{cat}_{item['source']}_{item['id']}", width="stretch"):
                         st.session_state["selected_dynamic_item"] = item
 
     selected_item = st.session_state.get("selected_dynamic_item")

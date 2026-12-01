@@ -20,7 +20,7 @@ class JikanRequestError(RuntimeError):
 class JikanClient:
     """Thread-safe Jikan v4 client with TTL caching and polite rate limiting."""
 
-    def __init__(self, timeout: float = 8.0, cache_ttl_seconds: int = 1800) -> None:
+    def __init__(self, timeout: float = 3.5, cache_ttl_seconds: int = 1800) -> None:
         self.timeout = timeout
         self.cache_ttl = cache_ttl_seconds
         self._cache: dict[str, tuple[float, Any]] = {}

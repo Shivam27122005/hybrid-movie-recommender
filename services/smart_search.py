@@ -124,13 +124,15 @@ class SmartSearchEngine:
         if not title_norm or not q_alnum:
             return 0.0, 0.0
 
-        w_ratio = fuzz.WRatio(q_alnum, title_norm)
         q_ratio = fuzz.QRatio(q_alnum, title_norm)
-        fuzzy_score = 0.55 * w_ratio + 0.45 * q_ratio
+        ts_ratio = fuzz.token_sort_ratio(q_alnum, title_norm)
+        # Use partial_ratio only when query is a real multi-char prefix/substring of a longer title
+        partial = fuzz.partial_ratio(q_alnum, title_norm) if (len(q_alnum) >= 4 and len(title_norm) > len(q_alnum) + 3 and q_alnum[:3] in title_norm) else q_ratio
+        fuzzy_score = 0.55 * q_ratio + 0.30 * ts_ratio + 0.15 * partial
 
         exact_bonus = 45.0 if q_alnum == title_norm else 0.0
         prefix_bonus = 15.0 if title_norm.startswith(q_alnum) and q_alnum != title_norm else 0.0
-        contains_bonus = 8.0 if q_alnum in title_norm and not title_norm.startswith(q_alnum) else 0.0
+        contains_bonus = 10.0 if (len(q_alnum) >= 4 and q_alnum in title_norm and not title_norm.startswith(q_alnum)) else 0.0
         pop_bonus = min(math.log1p(max(0.0, float(item.get("popularity") or 0.0))) * 2.5, 12.0)
 
         total_score = fuzzy_score + exact_bonus + prefix_bonus + contains_bonus + pop_bonus
@@ -165,9 +167,9 @@ class SmartSearchEngine:
 
         # 1. Local catalog fuzzy search (instant, always available)
         if category in ("All", "Movies"):
-            local_matches = process.extract(norm_q, self._local_titles, scorer=fuzz.WRatio, limit=10)
+            local_matches = process.extract(norm_q, self._local_titles, scorer=fuzz.QRatio, limit=10)
             for _, score, idx in local_matches:
-                if score >= 55:
+                if score >= 58:
                     _add_items([dict(self._local_norm_map[idx])])
 
         # 2. TMDB multi-search (Movies, TV Shows, Documentaries, TMDB Anime)
@@ -201,7 +203,7 @@ class SmartSearchEngine:
             total_s, fuzzy_s = self._score_candidate(norm_q, item)
             title_alnum = _alnum_norm(item.get("title", ""))
             # Reject unrelated low-similarity noise
-            if fuzzy_s < 52.0 and q_alnum not in title_alnum:
+            if fuzzy_s < 60.0 and not (len(q_alnum) >= 4 and q_alnum in title_alnum):
                 continue
             item["search_score"] = round(total_s, 2)
             item["fuzzy_similarity"] = round(fuzzy_s, 1)
