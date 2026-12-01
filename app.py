@@ -615,35 +615,33 @@ with tab_discover:
                 yt_url = f"https://www.youtube.com/results?search_query={quote_plus(str(item['title']) + ' movie')}"
                 details_url = f"https://www.imdb.com/find/?q={quote_plus(str(item['title']))}&s=tt&ttype=ft"
                 with res_cols[idx % 3]:
-                    st.markdown(
-                        f"""
-                        <div class="rec-card" style="height:345px;margin-bottom:10px;">
-                            <div>
-                                <div class="rec-top-row">
-                                    <span class="rec-rank">#{idx + 1} {cat}</span>
-                                    <span class="rec-match">{match_pct} Match</span>
-                                </div>
-                                <div class="rec-title"><a href="{yt_url}" target="_blank" rel="noopener noreferrer">{item['title']} ↗</a></div>
-                                <div class="rec-ratings">
-                                    <span>⭐ TMDB: <b>{item.get('vote_average', 0.0)}</b></span>
-                                    <span>•</span>
-                                    <span>🌐 <b>{item.get('original_language', 'N/A')}</b></span>
-                                    {year_html}
-                                </div>
-                                <div class="rec-genres">{genre_pills}</div>
-                                <div class="rec-director">🎬 Director: <b>{director_str}</b></div>
-                            </div>
-                            <div>
-                                <div class="rec-why">{overview_snip}...</div>
-                                <div class="rec-actions">
-                                    <a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ Watch Now</a>
-                                    <a class="rec-btn rec-btn-tmdb" href="{details_url}" target="_blank" rel="noopener noreferrer">✦ Movie Details</a>
-                                </div>
-                            </div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
+                    card_html = (
+                        f'<div class="rec-card" style="height:345px;margin-bottom:10px;">'
+                        f'<div>'
+                        f'<div class="rec-top-row">'
+                        f'<span class="rec-rank">#{idx + 1} {cat}</span>'
+                        f'<span class="rec-match">{match_pct} Match</span>'
+                        f'</div>'
+                        f'<div class="rec-title"><a href="{yt_url}" target="_blank" rel="noopener noreferrer">{item["title"]} ↗</a></div>'
+                        f'<div class="rec-ratings">'
+                        f'<span>⭐ TMDB: <b>{item.get("vote_average", 0.0)}</b></span>'
+                        f'<span>•</span>'
+                        f'<span>🌐 <b>{item.get("original_language", "N/A")}</b></span>'
+                        f'{year_html}'
+                        f'</div>'
+                        f'<div class="rec-genres">{genre_pills}</div>'
+                        f'<div class="rec-director">🎬 Director: <b>{director_str}</b></div>'
+                        f'</div>'
+                        f'<div>'
+                        f'<div class="rec-why">{overview_snip}...</div>'
+                        f'<div class="rec-actions">'
+                        f'<a class="rec-btn rec-btn-yt" href="{yt_url}" target="_blank" rel="noopener noreferrer">▶ Watch Now</a>'
+                        f'<a class="rec-btn rec-btn-tmdb" href="{details_url}" target="_blank" rel="noopener noreferrer">✦ Movie Details</a>'
+                        f'</div>'
+                        f'</div>'
+                        f'</div>'
                     )
+                    st.markdown(card_html, unsafe_allow_html=True)
                     if st.button("✨ Select & Recommend", key=f"sel_{cat}_{item['source']}_{item['id']}", width="stretch"):
                         st.session_state["selected_dynamic_item"] = item
 
